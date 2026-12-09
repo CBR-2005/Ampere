@@ -12,9 +12,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0B0F17" />
-  <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="180x180" href="" />
-  <link id="pwa-favicon" rel="icon" type="image/png" href="" />
-  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link id="pwa-favicon" rel="icon" type="image/png" href="./icon.png" />
+  <link id="pwa-manifest-link" rel="manifest" href="./manifest.json" />
   
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2273,126 +2273,9 @@
     // =========================================================================
     // 9. CONFIGURAÇÃO PWA NATIVA (ÍCONE DO CADERNO + MODO STANDALONE SEM NAVEGADOR)
     // =========================================================================
-    function drawRoundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + w - r, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-      ctx.closePath();
-    }
-
     function setupNativePWA() {
-      try {
-        // Desenha o ícone oficial (512x512) baseado na imagem do caderno aberto enviada
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-
-        // Fundo off-white suave idêntico ao fundo da imagem enviada
-        ctx.fillStyle = '#F7F6F2';
-        ctx.fillRect(0, 0, 512, 512);
-
-        // Sombra suave da capa do caderno
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
-        ctx.shadowBlur = 18;
-        ctx.shadowOffsetY = 8;
-        drawRoundRect(ctx, 46, 86, 420, 340, 26);
-        ctx.fillStyle = '#242321';
-        ctx.fill();
-        ctx.restore();
-
-        // Capa preta/grafite com borda sutil
-        drawRoundRect(ctx, 46, 86, 420, 340, 26);
-        ctx.fillStyle = '#262523';
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = '#181715';
-        ctx.stroke();
-
-        // Folhas empilhadas na borda externa
-        drawRoundRect(ctx, 56, 94, 400, 324, 20);
-        ctx.fillStyle = '#D6D3CD';
-        ctx.fill();
-
-        // Página esquerda
-        drawRoundRect(ctx, 62, 96, 193, 320, 16);
-        ctx.fillStyle = '#FAF9F5';
-        ctx.fill();
-
-        // Página direita
-        drawRoundRect(ctx, 257, 96, 193, 320, 16);
-        ctx.fillStyle = '#FAF9F5';
-        ctx.fill();
-
-        // Vinco central e grampos do caderno
-        ctx.strokeStyle = '#64748B';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(256, 92);
-        ctx.lineTo(256, 420);
-        ctx.stroke();
-
-        ctx.fillStyle = '#94A3B8';
-        ctx.fillRect(253, 145, 6, 36);
-        ctx.fillRect(253, 330, 6, 36);
-
-        // Pautas (linhas horizontais) nas duas páginas
-        ctx.strokeStyle = '#CBD5E1';
-        ctx.lineWidth = 2.5;
-        for (let y = 136; y <= 388; y += 22) {
-          ctx.beginPath();
-          ctx.moveTo(82, y);
-          ctx.lineTo(234, y);
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(278, y);
-          ctx.lineTo(430, y);
-          ctx.stroke();
-        }
-
-        const iconDataUrl = canvas.toDataURL('image/png');
-        const appleIcon = document.getElementById('pwa-apple-icon');
-        const favIcon = document.getElementById('pwa-favicon');
-        if (appleIcon) appleIcon.href = iconDataUrl;
-        if (favIcon) favIcon.href = iconDataUrl;
-
-        // Gera o Web App Manifest dinâmico com display: "standalone" (abre como app nativo sem barra do navegador)
-        const manifest = {
-          name: 'Meu Caderno de Lab',
-          short_name: 'Meu Caderno de Lab',
-          description: 'Controle semanal de 20h de Iniciação Científica no Laboratório Ampere (UFSC)',
-          start_url: window.location.href,
-          scope: './',
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#0B0F17',
-          theme_color: '#0B0F17',
-          icons: [
-            {
-              src: iconDataUrl,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ]
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.getElementById('pwa-manifest-link');
-        if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (err) {
-        console.warn('PWA setup fallback:', err);
-      }
+      // O manifest.json e o icon.png externos são carregados diretamente no <head>
+      // para compatibilidade total com PWABuilder (geração de APK Android) e iOS.
     }
 
     // =========================================================================
