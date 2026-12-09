@@ -2274,8 +2274,10 @@
     // 9. CONFIGURAÇÃO PWA NATIVA (ÍCONE DO CADERNO + MODO STANDALONE SEM NAVEGADOR)
     // =========================================================================
     function setupNativePWA() {
-      // O manifest.json e o icon.png externos são carregados diretamente no <head>
-      // para compatibilidade total com PWABuilder (geração de APK Android) e iOS.
+      // Registra o Service Worker externo (sw.js) para suporte offline e empacotamento APK no PWABuilder
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     }
 
     // =========================================================================
