@@ -1,1 +1,8 @@
-.well-known/assetlinks.json
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.cbr_2005.twa",
+        "sha256_cert_fingerprints": ["59:C7:C3:AD:07:AB:82:57:A6:08:C6:61:30:D3:C0:14:1B:06:1C:0E:E9:96:2F:13:EB:41:88:5B:79:C2:9D:DF"]
+      }
+    }]
