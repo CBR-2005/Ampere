@@ -1,0 +1,22 @@
+{
+    "id": "meu-caderno-de-lab-ufsc",
+    "name": "Meu Caderno de Lab",
+    "short_name": "Caderno Lab",
+    "description": "Controle semanal de 20h de Iniciação Científica no Laboratório Ampere (UFSC)",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#0B0F17",
+    "theme_color": "#0B0F17",
+    "categories": ["education", "productivity"],
+    "prefer_related_applications": false,
+    "icons": [
+      {
+        "src": "./icon.png",
+        "sizes": "512x512",
+        "type": "image/png",
+        "purpose": "any"
+      }
+    ]
+  }
