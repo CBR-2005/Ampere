@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ampere IC • Controle de Horas (UFSC)</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#0B0F17',
+              card: '#131926',
+              elevated: '#192234',
+              border: '#1E293B',
+              amber: '#F59E0B',
+              cyan: '#06B6D4',
+              emerald: '#10B981',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos base e ajustes nativos mobile-first */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #06090F;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+
+    /* Animação suave do bottom-sheet */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-sheet {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-backdrop {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Brilho elétrico sutil na barra de progresso */
+    .progress-glow-amber {
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
+    }
+    .progress-glow-emerald {
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.4);
+    }
+
+    /* Estilo dos inputs de hora no tema escuro */
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(1) brightness(0.8);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-[#06090F] text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Container Principal Estilo App Nativo (Max 480px no desktop, 100% no mobile) -->
+  <div id="app" class="w-full max-w-[480px] min-h-screen bg-[#0B0F17] border-x border-[#1E293B]/80 flex flex-col relative shadow-2xl shadow-black">
+
+    <!-- ==================== CABEÇALHO FIXO ==================== -->
+    <header class="sticky top-0 z-30 bg-[#0B0F17]/90 backdrop-blur-xl border-b border-[#1E293B] px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between mb-2.5">
+        <!-- Identificação Laboratório Ampere -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-500/40 flex items-center justify-center shadow-inner">
+            <i data-lucide="zap" class="w-5 h-5 text-amber-400 fill-amber-400/20"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm font-bold tracking-tight text-white">Laboratório Ampere</h1>
+              <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">UFSC</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-tight">Iniciação Científica • Meta 20h/sem</p>
+          </div>
+        </div>
+
+        <!-- Ações Rápidas (Hoje + Menu de Opções) -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-today" onclick="goToCurrentWeek()" class="hidden text-xs font-medium px-2.5 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 active:scale-95 transition">
+            Atual
+          </button>
+          <div class="relative">
+            <button id="btn-menu" onclick="toggleHeaderMenu()" aria-label="Opções da semana" class="p-2 rounded-xl bg-[#131926] border border-[#1E293B] text-slate-300 hover:text-white hover:border-slate-700 active:scale-95 transition">
+              <i data-lucide="more-vertical" class="w-4 h-4"></i>
+            </button>
+            
+            <!-- Dropdown Menu -->
+            <div id="header-menu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-[#131926] border border-[#1E293B] shadow-2xl shadow-black/80 py-1.5 z-50 text-xs">
+              <button onclick="startNewWeekAction()" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 text-slate-200 hover:bg-[#1E293B]/70 transition">
+                <i data-lucide="calendar-plus" class="w-4 h-4 text-cyan-400"></i>
+                <div>
+                  <div class="font-medium">Avançar para próxima semana</div>
+                  <div class="text-[10px] text-slate-400">Mantém esta semana no histórico</div>
+                </div>
+              </button>
+              <button onclick="openConfirmModal('clear-week')" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 text-slate-200 hover:bg-[#1E293B]/70 transition">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i>
+                <div>
+                  <div class="font-medium">Limpar registros desta semana</div>
+                  <div class="text-[10px] text-slate-400">Zera apenas a semana exibida</div>
+                </div>
+              </button>
+              <div class="my-1 border-t border-[#1E293B]"></div>
+              <button onclick="exportBackupJSON()" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 text-slate-200 hover:bg-[#1E293B]/70 transition">
+                <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                <span>Exportar backup (.json)</span>
+              </button>
+              <label class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 text-slate-200 hover:bg-[#1E293B]/70 transition cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4 text-purple-400"></i>
+                <span>Importar backup (.json)</span>
+                <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)" />
+              </label>
+              <div class="my-1 border-t border-[#1E293B]"></div>
+              <button onclick="openConfirmModal('reset-all')" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 text-rose-400 hover:bg-rose-500/10 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Zerar todos os dados (começar do zero)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seletor de Semana (Navegação) -->
+      <div id="week-navigator" class="flex items-center justify-between bg-[#131926] border border-[#1E293B] rounded-xl p-1">
+        <button onclick="changeWeek(-1)" aria-label="Semana anterior" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] active:scale-95 transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        
+        <div class="flex flex-col items-center text-center px-2">
+          <div class="flex items-center gap-1.5">
+            <span id="week-range-label" class="text-xs font-semibold text-white tracking-tight">07 Dez – 12 Dez, 2026</span>
+            <span id="week-badge-status" class="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">Atual</span>
+          </div>
+          <span id="week-subtitle" class="text-[10px] text-slate-400">Segunda a Sábado</span>
+        </div>
+
+        <button onclick="changeWeek(1)" aria-label="Próxima semana" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] active:scale-95 transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+    <main class="flex-1 px-4 pt-3.5 pb-28 overflow-y-auto">
+      
+      <!-- ABA 1: SEMANA ATIVA -->
+      <section id="view-week" class="space-y-4">
+        
+        <!-- CARTÃO DE PROGRESSO SEMANAL (20H) -->
+        <div class="bg-[#131926] border border-[#1E293B] rounded-2xl p-4 shadow-lg relative overflow-hidden">
+          <!-- Detalhe decorativo sutil -->
+          <div id="card-glow-bg" class="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-amber-500/10 blur-2xl pointer-events-none transition-colors duration-500"></div>
+
+          <div class="flex items-baseline justify-between gap-2 mb-1">
+            <div class="flex items-baseline gap-1.5">
+              <span id="total-hours-display" class="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-white">0,0h</span>
+              <span class="text-sm font-mono text-slate-400">/ 20h</span>
+            </div>
+            <span id="percentage-badge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 transition-colors duration-300">
+              0%
+            </span>
+          </div>
+
+          <!-- Mensagem dinâmica de meta / banco de horas -->
+          <div class="flex items-center gap-1.5 mb-3">
+            <i id="goal-status-icon" data-lucide="clock" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+            <p id="goal-status-text" class="text-xs font-medium text-slate-300">
+              Faltam <span class="font-mono font-semibold text-amber-400">20,0h</span> para bater a meta
+            </p>
+          </div>
+
+          <!-- Barra de Progresso Animada com Marcadores (25%, 50%, 75%, 100%) -->
+          <div class="relative w-full h-4 bg-[#0B0F17] rounded-full border border-[#1E293B] p-0.5 overflow-hidden">
+            <!-- Marcadores verticais sutis -->
+            <div class="absolute inset-y-0 left-1/4 w-px bg-slate-700/60 z-10 pointer-events-none" title="25% (5h)"></div>
+            <div class="absolute inset-y-0 left-2/4 w-px bg-slate-700/60 z-10 pointer-events-none" title="50% (10h)"></div>
+            <div class="absolute inset-y-0 left-3/4 w-px bg-slate-700/60 z-10 pointer-events-none" title="75% (15h)"></div>
+            
+            <!-- Preenchimento -->
+            <div id="progress-bar-fill" style="width: 0%" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-cyan-400 transition-all duration-500 ease-out progress-glow-amber"></div>
+          </div>
+
+          <!-- Legenda dos marcadores -->
+          <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1 px-0.5">
+            <span>0h</span>
+            <span>5h</span>
+            <span>10h</span>
+            <span>15h</span>
+            <span class="text-slate-400 font-semibold">20h</span>
+          </div>
+
+          <!-- Mini Resumo Visual por Dia (Seg a Sáb) -->
+          <div class="mt-4 pt-3 border-t border-[#1E293B]/80">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-medium text-slate-400">Distribuição na semana</span>
+              <span id="active-days-count" class="text-[11px] font-mono text-slate-400">0 dias registrados</span>
+            </div>
+            <div id="mini-days-grid" class="grid grid-cols-6 gap-1.5">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+
+          <!-- Botão Dedicado: Gerar Relatório Semanal → Google Docs -->
+          <div class="mt-3.5 pt-3 border-t border-[#1E293B]/80 flex gap-2">
+            <button onclick="openReportModal()" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500/15 via-blue-500/15 to-cyan-500/15 hover:from-cyan-500/25 hover:to-blue-500/25 border border-cyan-500/40 text-cyan-200 hover:text-white text-xs font-semibold flex items-center justify-between gap-2 transition active:scale-[0.99] shadow-sm">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-300"></i>
+                </span>
+                <span class="truncate">Relatório → Google Docs</span>
+              </div>
+              <i data-lucide="external-link" class="w-3.5 h-3.5 text-cyan-300 shrink-0"></i>
+            </button>
+
+            <button onclick="openConfirmModal('archive-and-new-week')" title="Arquivar semana atual no histórico e iniciar nova semana zerada" class="py-2.5 px-3 rounded-xl bg-[#0B0F17] hover:bg-emerald-500/15 border border-[#1E293B] hover:border-emerald-500/40 text-slate-300 hover:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition active:scale-[0.99]">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Nova Semana</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- LISTA DE DIAS DA SEMANA (SEG A SEX + SÁBADO OPCIONAL) -->
+        <div id="days-container" class="space-y-3">
+          <!-- Cartões de cada dia renderizados via JS -->
+        </div>
+
+        <!-- Botão Toggle Sábado (Reposição) -->
+        <div id="saturday-toggle-wrapper" class="pt-1">
+          <button onclick="toggleSaturdayVisibility()" class="w-full py-3 px-4 rounded-2xl border border-dashed border-[#1E293B] bg-[#131926]/50 hover:bg-[#131926] text-slate-400 hover:text-cyan-300 text-xs font-medium flex items-center justify-center gap-2 transition active:scale-[0.99]">
+            <i data-lucide="calendar-plus" class="w-4 h-4 text-cyan-400"></i>
+            <span id="saturday-toggle-text">+ Mostrar Sábado (Reposição de horas)</span>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ABA 2: HISTÓRICO & RESUMO -->
+      <section id="view-history" class="hidden space-y-4">
+        
+        <!-- Resumo Geral Acumulado -->
+        <div class="bg-[#131926] border border-[#1E293B] rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Resumo Geral da IC</h2>
+              <p class="text-[11px] text-slate-400">Consolidado de todas as semanas registradas</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
+              <div class="text-[10px] text-slate-400 mb-0.5">Total Geral</div>
+              <div id="hist-total-hours" class="text-base font-bold font-mono text-white">0,0h</div>
+            </div>
+            <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
+              <div class="text-[10px] text-slate-400 mb-0.5">Metas Batidas</div>
+              <div id="hist-goals-met" class="text-base font-bold font-mono text-emerald-400">0 / 0</div>
+            </div>
+            <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
+              <div class="text-[10px] text-slate-400 mb-0.5">Média Semanal</div>
+              <div id="hist-avg-hours" class="text-base font-bold font-mono text-cyan-400">0,0h</div>
+            </div>
+          </div>
+
+          <!-- Distribuição Global por Frente / Categoria -->
+          <div id="hist-categories-breakdown" class="mt-3.5 pt-3 border-t border-[#1E293B]/80 space-y-2">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+
+        <!-- Lista de Semanas Registradas -->
+        <div>
+          <div class="flex items-center justify-between mb-2 px-1">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Semanas Registradas</h3>
+            <span id="hist-weeks-count" class="text-[11px] font-mono text-slate-500">0 semanas</span>
+          </div>
+          <div id="history-weeks-list" class="space-y-2.5">
+            <!-- Cartões das semanas via JS -->
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ==================== NAVEGAÇÃO INFERIOR FIXA ==================== -->
+    <nav class="fixed bottom-0 w-full max-w-[480px] z-30 bg-[#0B0F17]/95 backdrop-blur-xl border-t border-[#1E293B] px-3 py-2 flex items-center justify-around">
+      
+      <!-- Tab: Semana -->
+      <button id="nav-tab-week" onclick="switchTab('week')" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-400 transition">
+        <i data-lucide="calendar-days" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-semibold">Semana</span>
+      </button>
+
+      <!-- Botão Central Destacado: + Registrar Atividade -->
+      <div class="px-2 -mt-5">
+        <button onclick="openEntryModal()" class="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-[#0B0F17] font-bold text-sm shadow-lg shadow-amber-500/25 active:scale-95 transition">
+          <i data-lucide="plus" class="w-5 h-5 stroke-[2.75]"></i>
+          <span>Registrar</span>
+        </button>
+      </div>
+
+      <!-- Tab: Histórico -->
+      <button id="nav-tab-history" onclick="switchTab('history')" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-medium">Histórico</span>
+      </button>
+
+    </nav>
+
+    <!-- ==================== MODAL / BOTTOM-SHEET DE REGISTRO E EDIÇÃO ==================== -->
+    <div id="entry-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <!-- Backdrop -->
+      <div onclick="closeEntryModal()" class="fixed inset-0 bg-black/75 backdrop-blur-sm animate-backdrop"></div>
+
+      <!-- Sheet Content -->
+      <div class="relative w-full max-w-[480px] bg-[#131926] border-t sm:border border-[#1E293B] rounded-t-3xl sm:rounded-3xl p-5 pb-6 z-10 max-h-[92vh] overflow-y-auto animate-sheet shadow-2xl">
+        
+        <!-- Handle bar mobile -->
+        <div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 id="modal-title" class="text-base font-bold text-white">Registrar atividade</h2>
+            <p id="modal-week-subtitle" class="text-[11px] text-slate-400">Semana atual • Lab. Ampere</p>
+          </div>
+          <button onclick="closeEntryModal()" class="p-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-slate-400 hover:text-white transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form id="entry-form" onsubmit="saveEntry(event)" class="space-y-4">
+          <input type="hidden" id="entry-id" value="" />
+
+          <!-- 1. Seletor do Dia da Semana (Seg a Sáb) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Dia da semana</label>
+            <div id="modal-day-selector" class="grid grid-cols-6 gap-1.5">
+              <!-- Botões Seg..Sáb gerados via JS -->
+            </div>
+          </div>
+
+          <!-- 2. Campo "O que eu fiz" + Sugestões Rápidas -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="entry-desc" class="text-xs font-semibold text-slate-300">O que eu fiz</label>
+              <span class="text-[10px] text-slate-500">Obrigatório</span>
+            </div>
+            <input 
+              type="text" 
+              id="entry-desc" 
+              required
+              placeholder="Ex: Calibração de sensores na bancada..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none text-sm text-white placeholder-slate-500 transition"
+            />
+            <!-- Chips de sugestões rápidas -->
+            <div class="flex gap-1.5 overflow-x-auto pt-2 pb-1 no-scrollbar">
+              <button type="button" onclick="applySuggestion('Calibração de sensores na bancada', 'bancada')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] transition">
+                Calibração na bancada
+              </button>
+              <button type="button" onclick="applySuggestion('Simulação térmica e eletromagnética', 'simulacao')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] transition">
+                Simulação térmica
+              </button>
+              <button type="button" onclick="applySuggestion('Análise de dados e scripts em Python', 'codigo')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] transition">
+                Análise em Python
+              </button>
+              <button type="button" onclick="applySuggestion('Reunião semanal com orientador', 'reuniao')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] transition">
+                Reunião com orientador
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Duração em Horas OU Horário Início/Fim -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-semibold text-slate-300">Tempo dedicado</label>
+              <!-- Switch Modo de Entrada -->
+              <div class="inline-flex rounded-lg bg-[#0B0F17] border border-[#1E293B] p-0.5">
+                <button type="button" id="mode-btn-duration" onclick="setTimeMode('duration')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500 text-[#0B0F17] transition">
+                  Horas rápidas
+                </button>
+                <button type="button" id="mode-btn-range" onclick="setTimeMode('range')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition">
+                  Início / Fim
+                </button>
+              </div>
+            </div>
+
+            <!-- Painel Modo A: Botões Rápidos + Valor Livre -->
+            <div id="panel-mode-duration" class="space-y-2.5">
+              <div class="grid grid-cols-6 gap-1.5">
+                <button type="button" onclick="selectQuickDuration(0.5)" data-dur="0.5" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">0,5h</button>
+                <button type="button" onclick="selectQuickDuration(1)" data-dur="1" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">1h</button>
+                <button type="button" onclick="selectQuickDuration(1.5)" data-dur="1.5" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">1,5h</button>
+                <button type="button" onclick="selectQuickDuration(2)" data-dur="2" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">2h</button>
+                <button type="button" onclick="selectQuickDuration(3)" data-dur="3" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">3h</button>
+                <button type="button" onclick="selectQuickDuration(4)" data-dur="4" class="quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition">4h</button>
+              </div>
+
+              <div class="flex items-center gap-2 bg-[#0B0F17] border border-[#1E293B] rounded-xl px-3 py-2">
+                <span class="text-xs text-slate-400">Outro valor (h):</span>
+                <input 
+                  type="number" 
+                  id="input-custom-hours" 
+                  step="0.05" 
+                  min="0.1" 
+                  max="24"
+                  value="2"
+                  oninput="onCustomHoursInput(this.value)"
+                  class="w-20 bg-transparent font-mono text-sm font-bold text-amber-400 outline-none"
+                />
+                <span class="text-[11px] text-slate-500 ml-auto">Ex: 2.5 = 2h 30m</span>
+              </div>
+            </div>
+
+            <!-- Painel Modo B: Horário de Início e Fim -->
+            <div id="panel-mode-range" class="hidden space-y-2.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
+                  <label for="input-start-time" class="block text-[10px] text-slate-400 mb-1">Início</label>
+                  <input 
+                    type="time" 
+                    id="input-start-time" 
+                    value="09:00"
+                    onchange="calculateRangeDuration()"
+                    class="w-full bg-transparent font-mono text-sm font-semibold text-white outline-none"
+                  />
+                </div>
+                <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
+                  <label for="input-end-time" class="block text-[10px] text-slate-400 mb-1">Fim</label>
+                  <input 
+                    type="time" 
+                    id="input-end-time" 
+                    value="11:00"
+                    onchange="calculateRangeDuration()"
+                    class="w-full bg-transparent font-mono text-sm font-semibold text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div class="flex items-center justify-between bg-[#0B0F17] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs">
+                <span class="text-slate-400">Duração calculada:</span>
+                <span id="range-calculated-display" class="font-mono font-bold text-cyan-400">2h 00m (2,00h)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Frente / Categoria Opcional -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Frente / Categoria</label>
+            <div id="category-selector-grid" class="grid grid-cols-2 gap-1.5">
+              <!-- Chips de categorias renderizados via JS -->
+            </div>
+          </div>
+
+          <!-- Botão Salvar -->
+          <div class="pt-2">
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-[#0B0F17] font-bold text-sm shadow-lg shadow-amber-500/20 active:scale-[0.99] transition">
+              Salvar Registro
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL DE CONFIRMAÇÃO CUSTOMIZADO ==================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div onclick="closeConfirmModal()" class="fixed inset-0 bg-black/75 backdrop-blur-sm"></div>
+      <div class="relative w-full max-w-[360px] bg-[#131926] border border-[#1E293B] rounded-3xl p-5 z-10 shadow-2xl">
+        <div class="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center mb-3">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400"></i>
+        </div>
+        <h3 id="confirm-title" class="text-base font-bold text-white mb-1">Confirmar ação</h3>
+        <p id="confirm-desc" class="text-xs text-slate-400 leading-relaxed">Tem certeza que deseja continuar?</p>
+        <div class="flex gap-2 mt-4">
+          <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-semibold text-slate-300 hover:bg-[#1E293B] transition">
+            Cancelar
+          </button>
+          <button id="confirm-exec-btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL / BOTTOM-SHEET DE RELATÓRIO GOOGLE DOCS ==================== -->
+    <div id="report-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <!-- Backdrop -->
+      <div onclick="closeReportModal()" class="fixed inset-0 bg-black/80 backdrop-blur-sm animate-backdrop"></div>
+
+      <!-- Sheet Content -->
+      <div class="relative w-full max-w-[480px] bg-[#131926] border-t sm:border border-[#1E293B] rounded-t-3xl sm:rounded-3xl p-5 pb-6 z-10 max-h-[93vh] overflow-y-auto animate-sheet shadow-2xl">
+        <!-- Handle bar mobile -->
+        <div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3.5 sm:hidden"></div>
+
+        <!-- Cabeçalho do Modal -->
+        <div class="flex items-center justify-between mb-3.5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center shrink-0">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-blue-400"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-white">Relatório Semanal • Google Docs</h2>
+              <p id="report-modal-week-label" class="text-[11px] text-slate-400">UFSC • Laboratório Ampere</p>
+            </div>
+          </div>
+          <button onclick="closeReportModal()" class="p-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-slate-400 hover:text-white transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Campos Editáveis Opcionais (Persistidos no localStorage) -->
+        <div class="space-y-2.5 mb-3.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="report-student-name" class="block text-[10px] font-semibold text-slate-400 mb-1">Bolsista / Estudante (opcional)</label>
+              <input
+                type="text"
+                id="report-student-name"
+                oninput="onReportMetaChange()"
+                placeholder="Ex: João Silva"
+                class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] focus:border-cyan-500 outline-none text-xs text-white placeholder-slate-600 transition"
+              />
+            </div>
+            <div>
+              <label for="report-advisor-name" class="block text-[10px] font-semibold text-slate-400 mb-1">Orientador(a) (opcional)</label>
+              <input
+                type="text"
+                id="report-advisor-name"
+                oninput="onReportMetaChange()"
+                placeholder="Ex: Prof. Dr. ..."
+                class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] focus:border-cyan-500 outline-none text-xs text-white placeholder-slate-600 transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="report-notes" class="block text-[10px] font-semibold text-slate-400 mb-1">Observações / Próximos passos da semana (opcional)</label>
+            <textarea
+              id="report-notes"
+              rows="2"
+              oninput="onReportMetaChange()"
+              placeholder="Ex: Próxima semana iniciar ensaios em malha fechada na bancada..."
+              class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] focus:border-cyan-500 outline-none text-xs text-white placeholder-slate-600 resize-none transition"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Preview Formatado Estilo Folha de Documento -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="eye" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Pré-visualização do Documento
+            </span>
+            <span class="text-[10px] text-slate-500">Pronto para colar no Google Docs</span>
+          </div>
+          <div id="report-preview-paper" class="bg-white text-slate-900 rounded-2xl p-4 max-h-56 overflow-y-auto shadow-inner border border-slate-300 text-xs leading-relaxed">
+            <!-- Conteúdo HTML do relatório renderizado via JS -->
+          </div>
+        </div>
+
+        <!-- Botão Principal: Abrir no Google Docs (Copiar & Criar Doc) -->
+        <div class="space-y-2">
+          <button type="button" onclick="exportToGoogleDocs()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 active:scale-[0.99] transition">
+            <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
+            <span>Abrir no Google Docs (Copiar &amp; Criar Doc)</span>
+          </button>
+
+          <!-- Ações Secundárias: Baixar .doc e Apenas Copiar -->
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="downloadReportDocFile()" class="py-2.5 px-3 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+              <span>Baixar arquivo .doc</span>
+            </button>
+            <button type="button" onclick="copyReportOnly()" class="py-2.5 px-3 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+              <span>Apenas Copiar Texto</span>
+            </button>
+          </div>
+
+          <!-- Opção de Encerrar Semana e Zerar para a Próxima -->
+          <button type="button" onclick="closeReportModal(); openConfirmModal('archive-and-new-week')" class="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+            <i data-lucide="check-check" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Concluir esta semana e iniciar nova semana zerada</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION / DESFAZER ==================== -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[440px] bg-[#192234] border border-[#1E293B] text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toast-msg" class="font-medium">Registro salvo com sucesso!</span>
+      </div>
+      <button id="toast-undo-btn" onclick="undoLastDelete()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold hover:bg-amber-500/30 transition shrink-0">
+        Desfazer
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTES E CONFIGURAÇÕES DO LABORATÓRIO AMPERE (UFSC)
+    // =========================================================================
+    const STORAGE_KEY = 'ampere_ufsc_ic_tracker_v1';
+    const WEEKLY_GOAL_HOURS = 20;
+
+    const DAYS_META = [
+      { index: 0, short: 'Seg', full: 'Segunda-feira' },
+      { index: 1, short: 'Ter', full: 'Terça-feira' },
+      { index: 2, short: 'Qua', full: 'Quarta-feira' },
+      { index: 3, short: 'Qui', full: 'Quinta-feira' },
+      { index: 4, short: 'Sex', full: 'Sexta-feira' },
+      { index: 5, short: 'Sáb', full: 'Sábado (Reposição)' }
+    ];
+
+    const CATEGORIES = {
+      bancada: {
+        id: 'bancada',
+        label: 'Bancada / Hardware',
+        icon: 'cpu',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        barColor: 'bg-amber-400'
+      },
+      simulacao: {
+        id: 'simulacao',
+        label: 'Simulação',
+        icon: 'activity',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        barColor: 'bg-cyan-400'
+      },
+      codigo: {
+        id: 'codigo',
+        label: 'Código / Dados',
+        icon: 'terminal',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        barColor: 'bg-emerald-400'
+      },
+      reuniao: {
+        id: 'reuniao',
+        label: 'Relatório / Reunião',
+        icon: 'users',
+        badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        barColor: 'bg-purple-400'
+      },
+      estudo: {
+        id: 'estudo',
+        label: 'Estudo / Leitura',
+        icon: 'book-open',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        barColor: 'bg-rose-400'
+      }
+    };
+
+    const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+    // =========================================================================
+    // 2. UTILITÁRIOS DE DATA E FORMATAÇÃO
+    // =========================================================================
+
+    /**
+     * Retorna a data da Segunda-feira da semana de uma data fornecida (YYYY-MM-DD)
+     */
+    function getMondayISO(dateObj = new Date()) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay(); // 0 = Dom, 1 = Seg, ..., 6 = Sáb
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toISODate(d);
+    }
+
+    function toISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDaysISO(isoStr, days) {
+      const d = parseISODate(isoStr);
+      d.setDate(d.getDate() + days);
+      return toISODate(d);
+    }
+
+    function formatShortDate(isoStr) {
+      const d = parseISODate(isoStr);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      return `${day}/${month}`;
+    }
+
+    function formatWeekRangeLabel(mondayISO) {
+      const mon = parseISODate(mondayISO);
+      const sat = parseISODate(addDaysISO(mondayISO, 5));
+      const d1 = String(mon.getDate()).padStart(2, '0');
+      const m1 = MONTHS_PT[mon.getMonth()];
+      const d2 = String(sat.getDate()).padStart(2, '0');
+      const m2 = MONTHS_PT[sat.getMonth()];
+      const year = sat.getFullYear();
+      if (m1 === m2) {
+        return `${d1} – ${d2} ${m2}, ${year}`;
+      }
+      return `${d1} ${m1} – ${d2} ${m2}, ${year}`;
+    }
+
+    /**
+     * Formata horas decimais no padrão brasileiro (ex: 14.5 -> "14,5h" ou 1.67 -> "1,67h")
+     */
+    function formatHoursBR(hours, forceTwoDecimals = false) {
+      const rounded = Math.round(hours * 100) / 100;
+      if (forceTwoDecimals) {
+        return rounded.toFixed(2).replace('.', ',') + 'h';
+      }
+      // Se tiver centésimos significativos (ex: 1.67), mostra até 2 casas; senão 1 casa
+      const hasHundredths = Math.round(rounded * 100) % 10 !== 0;
+      return rounded.toFixed(hasHundredths ? 2 : 1).replace('.', ',') + 'h';
+    }
+
+    /**
+     * Converte horas decimais para texto legível de horas e minutos (ex: 1.67 -> "1h 40m")
+     */
+    function formatHoursAndMinutes(hours) {
+      const totalMinutes = Math.round(hours * 60);
+      const h = Math.floor(totalMinutes / 60);
+      const m = totalMinutes % 60;
+      if (h === 0) return `${m}min`;
+      if (m === 0) return `${h}h 00m`;
+      return `${h}h ${String(m).padStart(2, '0')}m`;
+    }
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL DA APLICAÇÃO & PERSISTÊNCIA LOCALSTORAGE
+    // =========================================================================
+    let appState = {
+      currentWeekISO: getMondayISO(new Date()),
+      weeks: {}, // { 'YYYY-MM-DD': { mondayISO, entries: [ { id, dayIndex, desc, hours, timeMode, startTime, endTime, category, createdAt } ], reportNotes?: '' } }
+      showSaturday: false,
+      reportMeta: {
+        studentName: '',
+        advisorName: ''
+      }
+    };
+
+    let activeTab = 'week'; // 'week' | 'history'
+    let modalSelectedDay = 0;
+    let modalSelectedCategory = 'bancada';
+    let modalTimeMode = 'duration'; // 'duration' | 'range'
+    let modalHoursValue = 2;
+    let reportModalWeekISO = null; // Semana alvo do modal de relatório
+    let lastDeletedBackup = null; // Para função "Desfazer"
+    let pendingConfirmAction = null;
+    let toastTimeout = null;
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const todayMonday = getMondayISO(new Date());
+
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          appState.weeks = parsed.weeks || {};
+          appState.reportMeta = {
+            studentName: parsed.reportMeta?.studentName || '',
+            advisorName: parsed.reportMeta?.advisorName || ''
+          };
+
+          // Virada semanal automática: sempre abre na semana calendário atual (limpa para uso se for uma nova semana),
+          // preservando integralmente todas as semanas anteriores no histórico.
+          const lastOpenedMonday = parsed.lastOpenedMonday || parsed.currentWeekISO;
+          appState.currentWeekISO = todayMonday;
+          ensureWeekExists(todayMonday);
+
+          if (lastOpenedMonday && lastOpenedMonday !== todayMonday) {
+            saveState();
+            setTimeout(() => {
+              showToast('Nova semana iniciada automaticamente! Semana anterior salva no histórico.');
+            }, 350);
+          }
+          return;
+        } catch (e) {
+          console.error('Erro ao ler localStorage:', e);
+        }
+      }
+
+      // Primeiro acesso: inicia com a semana atual limpa e pronta para registrar
+      appState.weeks = {
+        [todayMonday]: { mondayISO: todayMonday, entries: [], reportNotes: '' }
+      };
+      appState.currentWeekISO = todayMonday;
+      saveState();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        currentWeekISO: appState.currentWeekISO,
+        lastOpenedMonday: getMondayISO(new Date()),
+        weeks: appState.weeks,
+        reportMeta: appState.reportMeta
+      }));
+    }
+
+    function ensureWeekExists(mondayISO) {
+      if (!appState.weeks[mondayISO]) {
+        appState.weeks[mondayISO] = {
+          mondayISO,
+          entries: [],
+          reportNotes: ''
+        };
+      }
+    }
+
+    function seedInitialDemoData(todayMonday) {
+      const prevMonday = addDaysISO(todayMonday, -7);
+
+      // Semana anterior concluída (20,5h)
+      appState.weeks[prevMonday] = {
+        mondayISO: prevMonday,
+        entries: [
+          { id: 'demo-p1', dayIndex: 0, desc: 'Levantamento bibliográfico sobre conversores CC-CC', hours: 4, timeMode: 'duration', category: 'estudo' },
+          { id: 'demo-p2', dayIndex: 1, desc: 'Modelagem do circuito no PSIM / Simulação térmica', hours: 4.5, timeMode: 'duration', category: 'simulacao' },
+          { id: 'demo-p3', dayIndex: 2, desc: 'Montagem e testes preliminares na bancada', hours: 4, timeMode: 'range', startTime: '08:30', endTime: '12:30', category: 'bancada' },
+          { id: 'demo-p4', dayIndex: 3, desc: 'Script Python para tratamento de formas de onda', hours: 4, timeMode: 'duration', category: 'codigo' },
+          { id: 'demo-p5', dayIndex: 4, desc: 'Reunião de alinhamento com orientador e relatório parcial', hours: 4, timeMode: 'duration', category: 'reuniao' }
+        ]
+      };
+
+      // Semana atual em andamento (14,5h de 20h)
+      appState.weeks[todayMonday] = {
+        mondayISO: todayMonday,
+        entries: [
+          { id: 'demo-1', dayIndex: 0, desc: 'Calibração de sensores de corrente na bancada', hours: 3.5, timeMode: 'range', startTime: '08:30', endTime: '12:00', category: 'bancada' },
+          { id: 'demo-2', dayIndex: 0, desc: 'Reunião semanal de acompanhamento no Lab. Ampere', hours: 1, timeMode: 'duration', category: 'reuniao' },
+          { id: 'demo-3', dayIndex: 1, desc: 'Simulação térmica e análise de perdas por chaveamento', hours: 4, timeMode: 'range', startTime: '13:30', endTime: '17:30', category: 'simulacao' },
+          { id: 'demo-4', dayIndex: 2, desc: 'Análise de dados experimentais em Python (Pandas/Matplotlib)', hours: 3.5, timeMode: 'duration', category: 'codigo' },
+          { id: 'demo-5', dayIndex: 2, desc: 'Ensaio de eficiência em carga nominal', hours: 2.5, timeMode: 'range', startTime: '14:00', endTime: '16:30', category: 'bancada' }
+        ]
+      };
+
+      appState.currentWeekISO = todayMonday;
+    }
+
+    // =========================================================================
+    // 4. RENDERIZAÇÃO DA INTERFACE PRINCIPAL
+    // =========================================================================
+
+    function renderAll() {
+      ensureWeekExists(appState.currentWeekISO);
+      renderHeader();
+      if (activeTab === 'week') {
+        renderWeekView();
+      } else {
+        renderHistoryView();
+      }
+      lucide.createIcons();
+    }
+
+    function renderHeader() {
+      const todayMonday = getMondayISO(new Date());
+      const isCurrentWeek = appState.currentWeekISO === todayMonday;
+      const isFuture = appState.currentWeekISO > todayMonday;
+
+      document.getElementById('week-range-label').textContent = formatWeekRangeLabel(appState.currentWeekISO);
+
+      const badge = document.getElementById('week-badge-status');
+      const btnToday = document.getElementById('btn-today');
+
+      if (isCurrentWeek) {
+        badge.textContent = 'Semana Atual';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30';
+        btnToday.classList.add('hidden');
+      } else if (isFuture) {
+        badge.textContent = 'Futura';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30';
+        btnToday.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Anterior';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700/50 text-slate-300 border border-slate-600/40';
+        btnToday.classList.remove('hidden');
+      }
+    }
+
+    function renderWeekView() {
+      const weekData = appState.weeks[appState.currentWeekISO];
+      const entries = weekData.entries || [];
+
+      // Calcula totais
+      const totalHours = entries.reduce((sum, e) => sum + Number(e.hours), 0);
+      const roundedTotal = Math.round(totalHours * 100) / 100;
+      const pctRaw = (roundedTotal / WEEKLY_GOAL_HOURS) * 100;
+      const pctClamped = Math.min(100, Math.max(0, pctRaw));
+      const pctDisplay = pctRaw % 1 === 0 ? pctRaw.toFixed(0) : pctRaw.toFixed(1).replace('.', ',');
+
+      // Atualiza números do Cartão de Progresso
+      document.getElementById('total-hours-display').textContent = formatHoursBR(roundedTotal);
+      
+      const pctBadge = document.getElementById('percentage-badge');
+      const progressBar = document.getElementById('progress-bar-fill');
+      const statusText = document.getElementById('goal-status-text');
+      const statusIcon = document.getElementById('goal-status-icon');
+      const cardGlow = document.getElementById('card-glow-bg');
+
+      pctBadge.textContent = `${pctDisplay}%`;
+      progressBar.style.width = `${pctClamped}%`;
+
+      if (roundedTotal < WEEKLY_GOAL_HOURS) {
+        const remaining = Math.round((WEEKLY_GOAL_HOURS - roundedTotal) * 100) / 100;
+        statusText.innerHTML = `Faltam <span class="font-mono font-bold text-amber-400">${formatHoursBR(remaining)}</span> para bater a meta`;
+        statusIcon.setAttribute('data-lucide', 'clock');
+        statusIcon.className = 'w-3.5 h-3.5 text-amber-400 shrink-0';
+        
+        pctBadge.className = 'text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 transition-colors duration-300';
+        progressBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-cyan-400 transition-all duration-500 ease-out progress-glow-amber';
+        cardGlow.className = 'absolute -top-12 -right-12 w-36 h-36 rounded-full bg-amber-500/10 blur-2xl pointer-events-none transition-colors duration-500';
+      } else if (roundedTotal === WEEKLY_GOAL_HOURS) {
+        statusText.innerHTML = `<span class="text-emerald-400 font-semibold">Meta semanal atingida!</span> (${formatHoursBR(roundedTotal)})`;
+        statusIcon.setAttribute('data-lucide', 'check-circle-2');
+        statusIcon.className = 'w-3.5 h-3.5 text-emerald-400 shrink-0';
+
+        pctBadge.className = 'text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition-colors duration-300';
+        progressBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500 ease-out progress-glow-emerald';
+        cardGlow.className = 'absolute -top-12 -right-12 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none transition-colors duration-500';
+      } else {
+        const extra = Math.round((roundedTotal - WEEKLY_GOAL_HOURS) * 100) / 100;
+        statusText.innerHTML = `<span class="text-emerald-400 font-semibold">Meta batida!</span> +<span class="font-mono font-bold text-emerald-300">${formatHoursBR(extra)}</span> de banco de horas`;
+        statusIcon.setAttribute('data-lucide', 'award');
+        statusIcon.className = 'w-3.5 h-3.5 text-emerald-400 shrink-0';
+
+        pctBadge.className = 'text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition-colors duration-300';
+        progressBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500 ease-out progress-glow-emerald';
+        cardGlow.className = 'absolute -top-12 -right-12 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none transition-colors duration-500';
+      }
+
+      // Verifica se há registros no Sábado (dayIndex === 5) para abrir automaticamente
+      const hasSaturdayEntries = entries.some(e => e.dayIndex === 5);
+      if (hasSaturdayEntries) {
+        appState.showSaturday = true;
+      }
+
+      // Renderiza Mini Resumo Visual por Dia (Seg a Sáb)
+      const miniGrid = document.getElementById('mini-days-grid');
+      miniGrid.innerHTML = '';
+      let activeDays = 0;
+
+      DAYS_META.forEach(day => {
+        const dayEntries = entries.filter(e => e.dayIndex === day.index);
+        const dayHours = dayEntries.reduce((s, e) => s + Number(e.hours), 0);
+        if (dayHours > 0) activeDays++;
+
+        const barHeightPct = Math.min(100, Math.round((dayHours / 6) * 100)); // 6h como referência visual máxima da barra
+        const isDone = dayHours > 0;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => scrollToDayCard(day.index);
+        btn.className = `flex flex-col items-center p-1.5 rounded-xl border transition active:scale-95 ${
+          isDone 
+            ? 'bg-[#0B0F17] border-slate-700/80 hover:border-amber-500/50' 
+            : 'bg-[#0B0F17]/50 border-[#1E293B]/60 opacity-65 hover:opacity-100'
+        }`;
+
+        btn.innerHTML = `
+          <span class="text-[10px] font-semibold ${isDone ? 'text-slate-200' : 'text-slate-500'}">${day.short}</span>
+          <div class="w-2 h-7 bg-[#131926] rounded-full my-1 flex items-end overflow-hidden p-[1px]">
+            <div style="height: ${barHeightPct}%" class="w-full rounded-full ${roundedTotal >= WEEKLY_GOAL_HOURS ? 'bg-emerald-400' : 'bg-amber-400'} transition-all duration-300"></div>
+          </div>
+          <span class="text-[10px] font-mono ${isDone ? 'text-amber-400 font-semibold' : 'text-slate-600'}">${dayHours > 0 ? formatHoursBR(dayHours).replace('h', '') : '0'}h</span>
+        `;
+        miniGrid.appendChild(btn);
+      });
+
+      document.getElementById('active-days-count').textContent = `${activeDays} ${activeDays === 1 ? 'dia registrado' : 'dias registrados'}`;
+
+      // Renderiza os Cartões de Cada Dia (Seg a Sex + Sábado se visível)
+      const daysContainer = document.getElementById('days-container');
+      daysContainer.innerHTML = '';
+
+      const todayISO = toISODate(new Date());
+      const visibleDays = appState.showSaturday ? DAYS_META : DAYS_META.slice(0, 5);
+
+      visibleDays.forEach(day => {
+        const dateISO = addDaysISO(appState.currentWeekISO, day.index);
+        const isToday = dateISO === todayISO;
+        const dayEntries = entries.filter(e => e.dayIndex === day.index);
+        const dayTotal = dayEntries.reduce((s, e) => s + Number(e.hours), 0);
+
+        const card = document.createElement('div');
+        card.id = `day-card-${day.index}`;
+        card.className = `bg-[#131926] border ${isToday ? 'border-cyan-500/40' : 'border-[#1E293B]'} rounded-2xl p-3.5 transition`;
+
+        let entriesHTML = '';
+        if (dayEntries.length === 0) {
+          entriesHTML = `
+            <div class="py-3 px-2 text-center border border-dashed border-[#1E293B] rounded-xl bg-[#0B0F17]/40">
+              <p class="text-[11px] text-slate-500">Nenhuma atividade registrada neste dia</p>
+            </div>
+          `;
+        } else {
+          entriesHTML = `<div class="space-y-2 mt-2.5">` + dayEntries.map(entry => {
+            const cat = CATEGORIES[entry.category] || CATEGORIES.bancada;
+            const durationFormatted = entry.timeMode === 'range' && entry.startTime && entry.endTime
+              ? `${formatHoursAndMinutes(entry.hours)} (${formatHoursBR(entry.hours)})`
+              : formatHoursBR(entry.hours);
+
+            const timeRangeBadge = entry.timeMode === 'range' && entry.startTime && entry.endTime
+              ? `<span class="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-[#131926] px-1.5 py-0.5 rounded border border-[#1E293B]">
+                  <i data-lucide="clock" class="w-2.5 h-2.5 text-cyan-400"></i>${entry.startTime}–${entry.endTime}
+                 </span>`
+              : '';
+
+            return `
+              <div class="group bg-[#0B0F17] border border-[#1E293B] hover:border-slate-700 rounded-xl p-3 transition">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[13px] font-medium text-slate-100 leading-snug break-words">${escapeHTML(entry.desc)}</p>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border ${cat.badgeClass}">
+                        <i data-lucide="${cat.icon}" class="w-2.5 h-2.5"></i>
+                        ${cat.label}
+                      </span>
+                      ${timeRangeBadge}
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col items-end shrink-0 gap-2">
+                    <span class="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg">
+                      ${durationFormatted}
+                    </span>
+                    <div class="flex items-center gap-1">
+                      <button onclick="openEntryModal(${day.index}, '${entry.id}')" aria-label="Editar atividade" class="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-[#131926] transition">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button onclick="deleteEntry('${entry.id}')" aria-label="Excluir atividade" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-[#131926] transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 ${dayEntries.length > 0 ? 'mb-1' : 'mb-2.5'}">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold text-white">${day.full}, <span class="font-mono text-slate-400 font-normal">${formatShortDate(dateISO)}</span></h3>
+              ${isToday ? '<span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Hoje</span>' : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold ${dayTotal > 0 ? 'text-slate-200' : 'text-slate-500'}">
+                ${formatHoursBR(dayTotal)}
+              </span>
+              <button onclick="openEntryModal(${day.index})" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#0B0F17] hover:bg-amber-500/15 text-amber-400 border border-[#1E293B] hover:border-amber-500/40 active:scale-95 transition">
+                <i data-lucide="plus" class="w-3 h-3"></i>
+                <span>Adicionar</span>
+              </button>
+            </div>
+          </div>
+          ${entriesHTML}
+        `;
+
+        daysContainer.appendChild(card);
+      });
+
+      // Atualiza texto do botão de Sábado
+      const satToggleText = document.getElementById('saturday-toggle-text');
+      if (appState.showSaturday) {
+        satToggleText.textContent = 'Ocultar Sábado';
+      } else {
+        satToggleText.textContent = '+ Mostrar Sábado (Reposição de horas)';
+      }
+    }
+
+    function renderHistoryView() {
+      const weekKeys = Object.keys(appState.weeks).sort((a, b) => b.localeCompare(a)); // Mais recente primeiro
+      
+      let grandTotalHours = 0;
+      let weeksWithEntries = 0;
+      let goalsMetCount = 0;
+      const categoryTotals = {};
+      Object.keys(CATEGORIES).forEach(k => categoryTotals[k] = 0);
+
+      weekKeys.forEach(key => {
+        const entries = appState.weeks[key].entries || [];
+        const wTotal = entries.reduce((s, e) => s + Number(e.hours), 0);
+        if (entries.length > 0) {
+          weeksWithEntries++;
+          grandTotalHours += wTotal;
+          if (wTotal >= WEEKLY_GOAL_HOURS) goalsMetCount++;
+          entries.forEach(e => {
+            const catKey = CATEGORIES[e.category] ? e.category : 'bancada';
+            categoryTotals[catKey] += Number(e.hours);
+          });
+        }
+      });
+
+      const avgHours = weeksWithEntries > 0 ? grandTotalHours / weeksWithEntries : 0;
+
+      document.getElementById('hist-total-hours').textContent = formatHoursBR(grandTotalHours);
+      document.getElementById('hist-goals-met').textContent = `${goalsMetCount} / ${weeksWithEntries}`;
+      document.getElementById('hist-avg-hours').textContent = formatHoursBR(avgHours);
+      document.getElementById('hist-weeks-count').textContent = `${weekKeys.length} ${weekKeys.length === 1 ? 'semana' : 'semanas'}`;
+
+      // Distribuição por categoria
+      const catBreakdownEl = document.getElementById('hist-categories-breakdown');
+      if (grandTotalHours === 0) {
+        catBreakdownEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-1">Registre atividades para ver a distribuição por frente.</p>`;
+      } else {
+        catBreakdownEl.innerHTML = Object.values(CATEGORIES).map(cat => {
+          const hrs = categoryTotals[cat.id] || 0;
+          const pct = Math.round((hrs / grandTotalHours) * 100);
+          return `
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-300 flex items-center gap-1.5">
+                  <i data-lucide="${cat.icon}" class="w-3 h-3 text-slate-400"></i>
+                  ${cat.label}
+                </span>
+                <span class="font-mono text-slate-400">${formatHoursBR(hrs)} <span class="text-slate-500">(${pct}%)</span></span>
+              </div>
+              <div class="w-full h-1.5 bg-[#0B0F17] rounded-full overflow-hidden">
+                <div style="width: ${pct}%" class="h-full rounded-full ${cat.barColor}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Lista de cartões de cada semana
+      const listEl = document.getElementById('history-weeks-list');
+      listEl.innerHTML = '';
+      const todayMonday = getMondayISO(new Date());
+
+      weekKeys.forEach(key => {
+        const w = appState.weeks[key];
+        const entries = w.entries || [];
+        const total = Math.round(entries.reduce((s, e) => s + Number(e.hours), 0) * 100) / 100;
+        const pct = Math.min(100, Math.round((total / WEEKLY_GOAL_HOURS) * 100));
+        const metGoal = total >= WEEKLY_GOAL_HOURS;
+        const isCurrent = key === todayMonday;
+
+        let statusBadge = '';
+        if (metGoal) {
+          statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Meta batida</span>`;
+        } else if (isCurrent) {
+          statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">Em andamento</span>`;
+        } else {
+          statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700/50 text-slate-300 border border-slate-600/40">Incompleta</span>`;
+        }
+
+        const item = document.createElement('div');
+        item.onclick = () => {
+          appState.currentWeekISO = key;
+          saveState();
+          switchTab('week');
+        };
+        item.className = 'bg-[#131926] border border-[#1E293B] hover:border-amber-500/40 rounded-2xl p-3.5 cursor-pointer transition active:scale-[0.99]';
+
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-white">${formatWeekRangeLabel(key)}</span>
+                ${isCurrent ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>' : ''}
+              </div>
+              <span class="text-[11px] text-slate-400">${entries.length} ${entries.length === 1 ? 'atividade' : 'atividades'}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${statusBadge}
+              <button type="button" onclick="event.stopPropagation(); openReportModal('${key}')" title="Gerar Relatório Google Docs" class="p-1.5 rounded-lg bg-[#0B0F17] hover:bg-cyan-500/20 text-cyan-400 border border-[#1E293B] hover:border-cyan-500/40 transition">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+              </button>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="flex-1 h-2 bg-[#0B0F17] rounded-full overflow-hidden border border-[#1E293B]">
+              <div style="width: ${pct}%" class="h-full rounded-full ${metGoal ? 'bg-emerald-400' : 'bg-amber-400'}"></div>
+            </div>
+            <span class="text-xs font-mono font-bold ${metGoal ? 'text-emerald-400' : 'text-slate-200'} shrink-0">
+              ${formatHoursBR(total)} / 20h
+            </span>
+          </div>
+        `;
+
+        listEl.appendChild(item);
+      });
+    }
+
+    // =========================================================================
+    // 5. NAVEGAÇÃO ENTRE ABAS E SEMANAS
+    // =========================================================================
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const viewWeek = document.getElementById('view-week');
+      const viewHistory = document.getElementById('view-history');
+      const weekNav = document.getElementById('week-navigator');
+      const tabWeekBtn = document.getElementById('nav-tab-week');
+      const tabHistBtn = document.getElementById('nav-tab-history');
+
+      if (tab === 'week') {
+        viewWeek.classList.remove('hidden');
+        viewHistory.classList.add('hidden');
+        weekNav.classList.remove('hidden');
+        tabWeekBtn.className = 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-400 transition';
+        tabHistBtn.className = 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition';
+      } else {
+        viewWeek.classList.add('hidden');
+        viewHistory.classList.remove('hidden');
+        weekNav.classList.add('hidden');
+        tabWeekBtn.className = 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition';
+        tabHistBtn.className = 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-400 transition';
+      }
+      renderAll();
+    }
+
+    function changeWeek(deltaWeeks) {
+      appState.currentWeekISO = addDaysISO(appState.currentWeekISO, deltaWeeks * 7);
+      appState.showSaturday = false;
+      ensureWeekExists(appState.currentWeekISO);
+      saveState();
+      renderAll();
+    }
+
+    function goToCurrentWeek() {
+      appState.currentWeekISO = getMondayISO(new Date());
+      appState.showSaturday = false;
+      ensureWeekExists(appState.currentWeekISO);
+      saveState();
+      if (activeTab !== 'week') switchTab('week');
+      else renderAll();
+    }
+
+    function startNewWeekAction() {
+      closeHeaderMenu();
+      const nextMonday = addDaysISO(appState.currentWeekISO, 7);
+      appState.currentWeekISO = nextMonday;
+      appState.showSaturday = false;
+      ensureWeekExists(nextMonday);
+      saveState();
+      if (activeTab !== 'week') switchTab('week');
+      else renderAll();
+      showToast('Nova semana iniciada! Histórico anterior salvo.');
+    }
+
+    function toggleSaturdayVisibility() {
+      appState.showSaturday = !appState.showSaturday;
+      renderWeekView();
+      lucide.createIcons();
+      if (appState.showSaturday) {
+        scrollToDayCard(5);
+      }
+    }
+
+    function scrollToDayCard(dayIndex) {
+      if (dayIndex === 5 && !appState.showSaturday) {
+        appState.showSaturday = true;
+        renderWeekView();
+        lucide.createIcons();
+      }
+      const el = document.getElementById(`day-card-${dayIndex}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ring-2', 'ring-amber-500/60');
+        setTimeout(() => el.classList.remove('ring-2', 'ring-amber-500/60'), 1100);
+      }
+    }
+
+    // =========================================================================
+    // 6. MODAL / BOTTOM-SHEET DE REGISTRO E EDIÇÃO
+    // =========================================================================
+
+    function openEntryModal(defaultDayIndex = null, editEntryId = null) {
+      if (activeTab !== 'week') {
+        switchTab('week');
+      }
+
+      const modal = document.getElementById('entry-modal');
+      const form = document.getElementById('entry-form');
+      form.reset();
+
+      document.getElementById('modal-week-subtitle').textContent = `${formatWeekRangeLabel(appState.currentWeekISO)} • Lab. Ampere`;
+
+      const weekData = appState.weeks[appState.currentWeekISO];
+      let editingEntry = null;
+
+      if (editEntryId) {
+        editingEntry = weekData.entries.find(e => e.id === editEntryId);
+      }
+
+      if (editingEntry) {
+        document.getElementById('modal-title').textContent = 'Editar atividade';
+        document.getElementById('entry-id').value = editingEntry.id;
+        document.getElementById('entry-desc').value = editingEntry.desc;
+        modalSelectedDay = editingEntry.dayIndex;
+        modalSelectedCategory = editingEntry.category || 'bancada';
+        modalHoursValue = Number(editingEntry.hours);
+
+        if (editingEntry.timeMode === 'range' && editingEntry.startTime && editingEntry.endTime) {
+          setTimeMode('range');
+          document.getElementById('input-start-time').value = editingEntry.startTime;
+          document.getElementById('input-end-time').value = editingEntry.endTime;
+          calculateRangeDuration();
+        } else {
+          setTimeMode('duration');
+          selectQuickDuration(modalHoursValue);
+        }
+      } else {
+        document.getElementById('modal-title').textContent = 'Registrar atividade';
+        document.getElementById('entry-id').value = '';
+
+        // Define dia padrão: parâmetro clicado, ou dia atual (se na semana atual), ou Segunda
+        if (defaultDayIndex !== null) {
+          modalSelectedDay = defaultDayIndex;
+        } else {
+          const jsDay = new Date().getDay(); // 0=Dom, 1=Seg...6=Sáb
+          modalSelectedDay = (jsDay >= 1 && jsDay <= 6) ? jsDay - 1 : 0;
+        }
+
+        modalSelectedCategory = 'bancada';
+        setTimeMode('duration');
+        selectQuickDuration(2);
+      }
+
+      renderModalDaySelector();
+      renderModalCategorySelector();
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+      setTimeout(() => document.getElementById('entry-desc').focus(), 120);
+    }
+
+    function closeEntryModal() {
+      document.getElementById('entry-modal').classList.add('hidden');
+    }
+
+    function renderModalDaySelector() {
+      const container = document.getElementById('modal-day-selector');
+      container.innerHTML = DAYS_META.map(day => {
+        const isSelected = modalSelectedDay === day.index;
+        const dateShort = formatShortDate(addDaysISO(appState.currentWeekISO, day.index));
+        return `
+          <button type="button" onclick="selectModalDay(${day.index})" class="flex flex-col items-center py-2 px-1 rounded-xl border text-center transition ${
+            isSelected
+              ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
+              : 'bg-[#0B0F17] border-[#1E293B] text-slate-400 hover:border-slate-700'
+          }">
+            <span class="text-xs">${day.short}</span>
+            <span class="text-[9px] font-mono opacity-80 mt-0.5">${dateShort}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectModalDay(idx) {
+      modalSelectedDay = idx;
+      renderModalDaySelector();
+    }
+
+    function renderModalCategorySelector() {
+      const container = document.getElementById('category-selector-grid');
+      container.innerHTML = Object.values(CATEGORIES).map(cat => {
+        const isSelected = modalSelectedCategory === cat.id;
+        return `
+          <button type="button" onclick="selectModalCategory('${cat.id}')" class="flex items-center gap-2 p-2.5 rounded-xl border text-left transition ${
+            isSelected
+              ? 'bg-[#192234] border-amber-500 text-white shadow-sm'
+              : 'bg-[#0B0F17] border-[#1E293B] text-slate-400 hover:text-slate-200'
+          }">
+            <span class="w-6 h-6 rounded-lg flex items-center justify-center border ${cat.badgeClass} shrink-0">
+              <i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i>
+            </span>
+            <span class="text-[11px] font-medium leading-tight">${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function selectModalCategory(catId) {
+      modalSelectedCategory = catId;
+      renderModalCategorySelector();
+    }
+
+    function applySuggestion(text, catId) {
+      document.getElementById('entry-desc').value = text;
+      selectModalCategory(catId);
+    }
+
+    function setTimeMode(mode) {
+      modalTimeMode = mode;
+      const btnDur = document.getElementById('mode-btn-duration');
+      const btnRange = document.getElementById('mode-btn-range');
+      const panelDur = document.getElementById('panel-mode-duration');
+      const panelRange = document.getElementById('panel-mode-range');
+
+      if (mode === 'duration') {
+        btnDur.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500 text-[#0B0F17] transition';
+        btnRange.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition';
+        panelDur.classList.remove('hidden');
+        panelRange.classList.add('hidden');
+      } else {
+        btnRange.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-cyan-500 text-[#0B0F17] transition';
+        btnDur.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition';
+        panelRange.classList.remove('hidden');
+        panelDur.classList.add('hidden');
+        calculateRangeDuration();
+      }
+    }
+
+    function selectQuickDuration(hours) {
+      modalHoursValue = hours;
+      document.getElementById('input-custom-hours').value = hours;
+      document.querySelectorAll('.quick-dur-btn').forEach(btn => {
+        const val = parseFloat(btn.dataset.dur);
+        if (val === hours) {
+          btn.className = 'quick-dur-btn py-2 rounded-xl bg-amber-500/20 border border-amber-500 text-xs font-mono font-bold text-amber-300 transition';
+        } else {
+          btn.className = 'quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition';
+        }
+      });
+    }
+
+    function onCustomHoursInput(val) {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed) && parsed > 0) {
+        modalHoursValue = Math.round(parsed * 100) / 100;
+      }
+      document.querySelectorAll('.quick-dur-btn').forEach(btn => {
+        const bVal = parseFloat(btn.dataset.dur);
+        if (bVal === modalHoursValue) {
+          btn.className = 'quick-dur-btn py-2 rounded-xl bg-amber-500/20 border border-amber-500 text-xs font-mono font-bold text-amber-300 transition';
+        } else {
+          btn.className = 'quick-dur-btn py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs font-mono font-semibold text-slate-300 hover:border-amber-500/50 transition';
+        }
+      });
+    }
+
+    function calculateRangeDuration() {
+      const startVal = document.getElementById('input-start-time').value;
+      const endVal = document.getElementById('input-end-time').value;
+      const display = document.getElementById('range-calculated-display');
+
+      if (!startVal || !endVal) return 0;
+
+      const [sh, sm] = startVal.split(':').map(Number);
+      const [eh, em] = endVal.split(':').map(Number);
+
+      let startMins = sh * 60 + sm;
+      let endMins = eh * 60 + em;
+
+      if (endMins <= startMins) {
+        display.textContent = 'Horário final deve ser maior';
+        display.className = 'font-mono font-bold text-rose-400';
+        return 0;
+      }
+
+      const diffMins = endMins - startMins;
+      const decimalHours = Math.round((diffMins / 60) * 100) / 100;
+      modalHoursValue = decimalHours;
+
+      display.textContent = `${formatHoursAndMinutes(decimalHours)} (${formatHoursBR(decimalHours, true)})`;
+      display.className = 'font-mono font-bold text-cyan-400';
+      return decimalHours;
+    }
+
+    function saveEntry(event) {
+      event.preventDefault();
+      const desc = document.getElementById('entry-desc').value.trim();
+      if (!desc) return;
+
+      let finalHours = modalHoursValue;
+      let startTime = null;
+      let endTime = null;
+
+      if (modalTimeMode === 'range') {
+        finalHours = calculateRangeDuration();
+        if (finalHours <= 0) {
+          showToast('Verifique o horário de início e fim.', false, 'alert-circle');
+          return;
+        }
+        startTime = document.getElementById('input-start-time').value;
+        endTime = document.getElementById('input-end-time').value;
+      } else {
+        const customVal = parseFloat(document.getElementById('input-custom-hours').value);
+        if (isNaN(customVal) || customVal <= 0) {
+          showToast('Informe uma duração válida em horas.', false, 'alert-circle');
+          return;
+        }
+        finalHours = Math.round(customVal * 100) / 100;
+      }
+
+      const editId = document.getElementById('entry-id').value;
+      const weekData = appState.weeks[appState.currentWeekISO];
+
+      if (editId) {
+        const idx = weekData.entries.findIndex(e => e.id === editId);
+        if (idx !== -1) {
+          weekData.entries[idx] = {
+            ...weekData.entries[idx],
+            dayIndex: modalSelectedDay,
+            desc,
+            hours: finalHours,
+            timeMode: modalTimeMode,
+            startTime,
+            endTime,
+            category: modalSelectedCategory
+          };
+        }
+        showToast('Registro atualizado!');
+      } else {
+        weekData.entries.push({
+          id: 'reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          dayIndex: modalSelectedDay,
+          desc,
+          hours: finalHours,
+          timeMode: modalTimeMode,
+          startTime,
+          endTime,
+          category: modalSelectedCategory,
+          createdAt: new Date().toISOString()
+        });
+        showToast(`+${formatHoursBR(finalHours)} registradas!`);
+      }
+
+      if (modalSelectedDay === 5) {
+        appState.showSaturday = true;
+      }
+
+      saveState();
+      closeEntryModal();
+      renderAll();
+    }
+
+    function deleteEntry(entryId) {
+      const weekData = appState.weeks[appState.currentWeekISO];
+      const idx = weekData.entries.findIndex(e => e.id === entryId);
+      if (idx === -1) return;
+
+      const removed = weekData.entries[idx];
+      lastDeletedBackup = {
+        weekISO: appState.currentWeekISO,
+        entry: removed,
+        index: idx
+      };
+
+      weekData.entries.splice(idx, 1);
+      saveState();
+      renderAll();
+      showToast('Atividade removida.', true, 'trash-2');
+    }
+
+    function undoLastDelete() {
+      if (!lastDeletedBackup) return;
+      const { weekISO, entry, index } = lastDeletedBackup;
+      ensureWeekExists(weekISO);
+      appState.weeks[weekISO].entries.splice(index, 0, entry);
+      lastDeletedBackup = null;
+      saveState();
+      hideToast();
+      renderAll();
+      showToast('Registro restaurado!');
+    }
+
+    // =========================================================================
+    // 7. MENU, CONFIRMAÇÕES, BACKUP JSON E TOAST
+    // =========================================================================
+
+    function toggleHeaderMenu() {
+      const menu = document.getElementById('header-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function closeHeaderMenu() {
+      document.getElementById('header-menu').classList.add('hidden');
+    }
+
+    function openConfirmModal(actionType) {
+      closeHeaderMenu();
+      pendingConfirmAction = actionType;
+      const modal = document.getElementById('confirm-modal');
+      const title = document.getElementById('confirm-title');
+      const desc = document.getElementById('confirm-desc');
+      const execBtn = document.getElementById('confirm-exec-btn');
+
+      if (actionType === 'archive-and-new-week') {
+        title.textContent = 'Concluir e iniciar nova semana?';
+        desc.textContent = 'Os registros desta semana ficarão salvos no Histórico e você avançará para a próxima semana zerada (0,0h / 20h) pronta para novos registros.';
+        execBtn.className = 'flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B0F17] text-xs font-bold transition';
+        execBtn.textContent = 'Iniciar nova semana';
+        execBtn.onclick = () => {
+          const nextMonday = addDaysISO(appState.currentWeekISO, 7);
+          appState.currentWeekISO = nextMonday;
+          appState.showSaturday = false;
+          ensureWeekExists(nextMonday);
+          saveState();
+          closeConfirmModal();
+          if (activeTab !== 'week') switchTab('week');
+          else renderAll();
+          showToast('Semana arquivada no histórico! Nova semana pronta para uso.');
+        };
+      } else if (actionType === 'clear-week') {
+        title.textContent = 'Limpar semana atual?';
+        desc.textContent = 'Todos os registros da semana exibida serão apagados. As outras semanas do histórico serão mantidas.';
+        execBtn.className = 'flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition';
+        execBtn.textContent = 'Limpar semana';
+        execBtn.onclick = () => {
+          appState.weeks[appState.currentWeekISO].entries = [];
+          saveState();
+          closeConfirmModal();
+          renderAll();
+          showToast('Registros da semana limpos.');
+        };
+      } else if (actionType === 'reset-all') {
+        title.textContent = 'Zerar todos os dados?';
+        desc.textContent = 'Isso removerá todas as semanas e registros salvos para você começar do zero.';
+        execBtn.className = 'flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition';
+        execBtn.textContent = 'Zerar tudo';
+        execBtn.onclick = () => {
+          const todayMonday = getMondayISO(new Date());
+          appState.weeks = {
+            [todayMonday]: { mondayISO: todayMonday, entries: [] }
+          };
+          appState.currentWeekISO = todayMonday;
+          appState.showSaturday = false;
+          saveState();
+          closeConfirmModal();
+          renderAll();
+          showToast('Todos os dados foram zerados.');
+        };
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      pendingConfirmAction = null;
+    }
+
+    function exportBackupJSON() {
+      closeHeaderMenu();
+      const payload = {
+        app: 'Ampere IC Tracker - UFSC',
+        exportedAt: new Date().toISOString(),
+        currentWeekISO: appState.currentWeekISO,
+        weeks: appState.weeks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ampere-ic-horas-${toISODate(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!');
+    }
+
+    function importBackupJSON(event) {
+      closeHeaderMenu();
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.weeks || typeof parsed.weeks !== 'object') {
+            throw new Error('Formato inválido');
+          }
+          appState.weeks = parsed.weeks;
+          if (parsed.currentWeekISO) {
+            appState.currentWeekISO = parsed.currentWeekISO;
+          }
+          ensureWeekExists(appState.currentWeekISO);
+          saveState();
+          renderAll();
+          showToast('Backup importado com sucesso!');
+        } catch (err) {
+          showToast('Arquivo JSON inválido ou corrompido.', false, 'alert-circle');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function showToast(message, canUndo = false, iconName = 'check-circle-2') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      const undoBtn = document.getElementById('toast-undo-btn');
+      const iconEl = document.getElementById('toast-icon');
+
+      msgEl.textContent = message;
+      iconEl.setAttribute('data-lucide', iconName);
+      iconEl.className = iconName === 'alert-circle'
+        ? 'w-4 h-4 text-rose-400 shrink-0'
+        : 'w-4 h-4 text-emerald-400 shrink-0';
+
+      if (canUndo) {
+        undoBtn.classList.remove('hidden');
+      } else {
+        undoBtn.classList.add('hidden');
+      }
+
+      toast.classList.remove('hidden');
+      lucide.createIcons();
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(hideToast, canUndo ? 5500 : 3200);
+    }
+
+    function hideToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    // =========================================================================
+    // 8. GERAÇÃO E EXPORTAÇÃO DE RELATÓRIO SEMANAL (GOOGLE DOCS / .DOC / TEXTO)
+    // =========================================================================
+
+    function openReportModal(weekISO = null) {
+      reportModalWeekISO = weekISO || appState.currentWeekISO;
+      ensureWeekExists(reportModalWeekISO);
+
+      const weekData = appState.weeks[reportModalWeekISO];
+      document.getElementById('report-modal-week-label').textContent = `Período: ${formatWeekRangeLabel(reportModalWeekISO)}`;
+      document.getElementById('report-student-name').value = appState.reportMeta.studentName || '';
+      document.getElementById('report-advisor-name').value = appState.reportMeta.advisorName || '';
+      document.getElementById('report-notes').value = weekData.reportNotes || '';
+
+      renderReportPreview();
+
+      document.getElementById('report-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeReportModal() {
+      document.getElementById('report-modal').classList.add('hidden');
+    }
+
+    function onReportMetaChange() {
+      if (!reportModalWeekISO) return;
+      appState.reportMeta.studentName = document.getElementById('report-student-name').value;
+      appState.reportMeta.advisorName = document.getElementById('report-advisor-name').value;
+      appState.weeks[reportModalWeekISO].reportNotes = document.getElementById('report-notes').value;
+      saveState();
+      renderReportPreview();
+    }
+
+    /**
+     * Constrói tanto a versão HTML rica (ideal para colar formatado no Google Docs e gerar .doc)
+     * quanto a versão Texto Limpo estruturado.
+     */
+    function buildWeeklyReportContent(weekISO) {
+      ensureWeekExists(weekISO);
+      const weekData = appState.weeks[weekISO];
+      const entries = weekData.entries || [];
+      const periodLabel = formatWeekRangeLabel(weekISO);
+
+      const studentName = (appState.reportMeta.studentName || '').trim();
+      const advisorName = (appState.reportMeta.advisorName || '').trim();
+      const notes = (weekData.reportNotes || '').trim();
+
+      const totalHours = Math.round(entries.reduce((s, e) => s + Number(e.hours), 0) * 100) / 100;
+      const pctRaw = (totalHours / WEEKLY_GOAL_HOURS) * 100;
+      const pctFormatted = (pctRaw % 1 === 0 ? pctRaw.toFixed(0) : pctRaw.toFixed(1).replace('.', ',')) + '%';
+
+      let balanceLabel = '';
+      if (totalHours < WEEKLY_GOAL_HOURS) {
+        const rem = Math.round((WEEKLY_GOAL_HOURS - totalHours) * 100) / 100;
+        balanceLabel = `Faltam ${formatHoursBR(rem)} para a meta`;
+      } else if (totalHours === WEEKLY_GOAL_HOURS) {
+        balanceLabel = 'Meta semanal cumprida integralmente (0,0h pendentes)';
+      } else {
+        const extra = Math.round((totalHours - WEEKLY_GOAL_HOURS) * 100) / 100;
+        balanceLabel = `Meta batida (+${formatHoursBR(extra)} de banco de horas)`;
+      }
+
+      // Consolidação por Frente / Categoria
+      const catTotals = {};
+      Object.keys(CATEGORIES).forEach(k => catTotals[k] = 0);
+      entries.forEach(e => {
+        const k = CATEGORIES[e.category] ? e.category : 'bancada';
+        catTotals[k] += Number(e.hours);
+      });
+
+      const activeCategories = Object.values(CATEGORIES)
+        .map(cat => ({ ...cat, hours: Math.round((catTotals[cat.id] || 0) * 100) / 100 }))
+        .filter(cat => cat.hours > 0);
+
+      // Agrupamento cronológico por dia (Segunda a Sábado)
+      const daysGrouped = DAYS_META.map(day => {
+        const dateISO = addDaysISO(weekISO, day.index);
+        const dayEntries = entries.filter(e => e.dayIndex === day.index);
+        const dayTotal = Math.round(dayEntries.reduce((s, e) => s + Number(e.hours), 0) * 100) / 100;
+        return {
+          ...day,
+          dateFormatted: formatShortDate(dateISO),
+          entries: dayEntries,
+          total: dayTotal
+        };
+      });
+
+      // --- 1. HTML RICO FORMATADO (PARA PREVIEW, GOOGLE DOCS CLIPBOARD E .DOC) ---
+      const htmlContent = `
+        <div style="font-family: Arial, Helvetica, sans-serif; color: #111827; line-height: 1.5; max-width: 760px;">
+          <div style="border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 14px;">
+            <p style="margin: 0; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em; color: #0369A1;">
+              Universidade Federal de Santa Catarina (UFSC) — Laboratório Ampere
+            </p>
+            <h1 style="margin: 4px 0 0 0; font-size: 18px; font-weight: bold; color: #0F172A;">
+              Relatório Semanal de Iniciação Científica (IC)
+            </h1>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px;">
+            <tr>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1; background: #F8FAFC; width: 32%;"><strong>Período da Semana:</strong></td>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1;">${escapeHTML(periodLabel)} (Segunda a Sábado)</td>
+            </tr>
+            ${studentName ? `
+            <tr>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1; background: #F8FAFC;"><strong>Bolsista / Estudante:</strong></td>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1;">${escapeHTML(studentName)}</td>
+            </tr>` : ''}
+            ${advisorName ? `
+            <tr>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1; background: #F8FAFC;"><strong>Orientador(a):</strong></td>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1;">${escapeHTML(advisorName)}</td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1; background: #F8FAFC;"><strong>Carga Horária Cumprida:</strong></td>
+              <td style="padding: 6px 8px; border: 1px solid #CBD5E1;"><strong>${formatHoursBR(totalHours)}</strong> / 20,0h (${pctFormatted}) — ${escapeHTML(balanceLabel)}</td>
+            </tr>
+          </table>
+
+          <h2 style="font-size: 13px; font-weight: bold; color: #0F172A; margin: 14px 0 6px 0; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; padding-bottom: 3px;">
+            1. Resumo por Frente de Trabalho
+          </h2>
+          ${activeCategories.length === 0
+            ? `<p style="font-size: 12px; color: #64748B; margin: 4px 0 12px 0;">Nenhuma atividade registrada nesta semana.</p>`
+            : `<ul style="margin: 4px 0 14px 18px; padding: 0; font-size: 12px;">
+                ${activeCategories.map(c => {
+                  const catPct = totalHours > 0 ? Math.round((c.hours / totalHours) * 100) : 0;
+                  return `<li style="margin-bottom: 3px;"><strong>${escapeHTML(c.label)}:</strong> ${formatHoursBR(c.hours)} (${catPct}%)</li>`;
+                }).join('')}
+              </ul>`
+          }
+
+          <h2 style="font-size: 13px; font-weight: bold; color: #0F172A; margin: 14px 0 6px 0; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; padding-bottom: 3px;">
+            2. Detalhamento Cronológico das Atividades
+          </h2>
+          ${daysGrouped.map(day => {
+            if (day.index === 5 && day.entries.length === 0) return '';
+            return `
+              <div style="margin-bottom: 10px;">
+                <p style="margin: 6px 0 3px 0; font-size: 12px; font-weight: bold; color: #1E293B; background: #F1F5F9; padding: 4px 8px; border-left: 3px solid #D97706;">
+                  ${day.full} (${day.dateFormatted}) — Subtotal: ${formatHoursBR(day.total)}
+                </p>
+                ${day.entries.length === 0
+                  ? `<p style="margin: 3px 0 4px 12px; font-size: 11px; color: #64748B; font-style: italic;">Sem atividades registradas.</p>`
+                  : `<ul style="margin: 4px 0 6px 22px; padding: 0; font-size: 12px;">
+                      ${day.entries.map(e => {
+                        const catLabel = (CATEGORIES[e.category] || CATEGORIES.bancada).label;
+                        const timeInfo = e.timeMode === 'range' && e.startTime && e.endTime
+                          ? `${e.startTime} às ${e.endTime} • ${formatHoursBR(e.hours)}`
+                          : formatHoursBR(e.hours);
+                        return `<li style="margin-bottom: 3px;"><strong>[${escapeHTML(timeInfo)}]</strong> (${escapeHTML(catLabel)}) — ${escapeHTML(e.desc)}</li>`;
+                      }).join('')}
+                    </ul>`
+                }
+              </div>
+            `;
+          }).join('')}
+
+          ${notes ? `
+            <h2 style="font-size: 13px; font-weight: bold; color: #0F172A; margin: 14px 0 6px 0; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; padding-bottom: 3px;">
+              3. Observações e Próximos Passos
+            </h2>
+            <p style="font-size: 12px; margin: 4px 0 10px 0; white-space: pre-line;">${escapeHTML(notes)}</p>
+          ` : ''}
+        </div>
+      `;
+
+      // --- 2. TEXTO LIMPO ESTRUTURADO (FALLBACK CLIPBOARD) ---
+      const textLines = [
+        'UNIVERSIDADE FEDERAL DE SANTA CATARINA (UFSC) — LABORATÓRIO AMPERE',
+        'RELATÓRIO SEMANAL DE INICIAÇÃO CIENTÍFICA (IC)',
+        '====================================================================',
+        `Período: ${periodLabel} (Segunda a Sábado)`,
+        ...(studentName ? [`Bolsista / Estudante: ${studentName}`] : []),
+        ...(advisorName ? [`Orientador(a): ${advisorName}`] : []),
+        `Carga Horária Cumprida: ${formatHoursBR(totalHours)} / 20,0h (${pctFormatted}) — ${balanceLabel}`,
+        '',
+        '1. RESUMO POR FRENTE DE TRABALHO',
+        '--------------------------------------------------------------------',
+        ...(activeCategories.length === 0
+          ? ['Nenhuma atividade registrada nesta semana.']
+          : activeCategories.map(c => {
+              const catPct = totalHours > 0 ? Math.round((c.hours / totalHours) * 100) : 0;
+              return `• ${c.label}: ${formatHoursBR(c.hours)} (${catPct}%)`;
+            })),
+        '',
+        '2. DETALHAMENTO CRONOLÓGICO DAS ATIVIDADES',
+        '--------------------------------------------------------------------',
+        ...daysGrouped.flatMap(day => {
+          if (day.index === 5 && day.entries.length === 0) return [];
+          const header = `${day.full} (${day.dateFormatted}) — Subtotal: ${formatHoursBR(day.total)}`;
+          if (day.entries.length === 0) {
+            return [header, '  - Sem atividades registradas.', ''];
+          }
+          const items = day.entries.map(e => {
+            const catLabel = (CATEGORIES[e.category] || CATEGORIES.bancada).label;
+            const timeInfo = e.timeMode === 'range' && e.startTime && e.endTime
+              ? `${e.startTime} às ${e.endTime} • ${formatHoursBR(e.hours)}`
+              : formatHoursBR(e.hours);
+            return `  • [${timeInfo}] (${catLabel}) — ${e.desc}`;
+          });
+          return [header, ...items, ''];
+        }),
+        ...(notes ? [
+          '3. OBSERVAÇÕES E PRÓXIMOS PASSOS',
+          '--------------------------------------------------------------------',
+          notes,
+          ''
+        ] : [])
+      ];
+
+      return {
+        html: htmlContent,
+        plainText: textLines.join('\n')
+      };
+    }
+
+    function renderReportPreview() {
+      if (!reportModalWeekISO) return;
+      const { html } = buildWeeklyReportContent(reportModalWeekISO);
+      document.getElementById('report-preview-paper').innerHTML = html;
+    }
+
+    /**
+     * Copia HTML rico + texto simples para a área de transferência
+     * com fallback robusto usando document.execCommand('copy') para ambientes restritos/mobile.
+     */
+    async function copyRichReportToClipboard(html, plainText) {
+      // Tentativa 1: Clipboard API moderna com ClipboardItem (preserva formatação rica no Google Docs)
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          const htmlBlob = new Blob([html], { type: 'text/html' });
+          const textBlob = new Blob([plainText], { type: 'text/plain' });
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': htmlBlob,
+              'text/plain': textBlob
+            })
+          ]);
+          return true;
+        } catch (err) {
+          // Segue para fallback DOM execCommand
+        }
+      }
+
+      // Tentativa 2: Fallback seleção de elemento contentEditable oculto + execCommand('copy')
+      try {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+        container.style.position = 'fixed';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        container.style.background = '#ffffff';
+        container.style.color = '#000000';
+        document.body.appendChild(container);
+
+        const range = document.createRange();
+        range.selectNodeContents(container);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        const ok = document.execCommand('copy');
+        selection.removeAllRanges();
+        document.body.removeChild(container);
+        if (ok) return true;
+      } catch (err) {
+        // Segue para fallback textarea simples
+      }
+
+      // Tentativa 3: Fallback textarea texto simples
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = plainText;
+        textarea.style.position = 'fixed';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /**
+     * Ação Principal: Copia o relatório formatado e abre https://docs.new em nova aba
+     */
+    async function exportToGoogleDocs() {
+      const targetWeek = reportModalWeekISO || appState.currentWeekISO;
+      const { html, plainText } = buildWeeklyReportContent(targetWeek);
+
+      await copyRichReportToClipboard(html, plainText);
+      window.open('https://docs.new', '_blank', 'noopener,noreferrer');
+
+      closeReportModal();
+      showToast('Relatório copiado! Cole (Ctrl+V / Segurar e Colar) no Google Docs que acabou de abrir.');
+    }
+
+    /**
+     * Ação Secundária 1: Baixa um arquivo .doc formatado compatível com Google Docs / Drive
+     */
+    function downloadReportDocFile() {
+      const targetWeek = reportModalWeekISO || appState.currentWeekISO;
+      const { html } = buildWeeklyReportContent(targetWeek);
+
+      const fullWordHtml = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office'
+              xmlns:w='urn:schemas-microsoft-com:office:word'
+              xmlns='http://www.w3.org/TR/REC-html40'>
+        <head><meta charset='utf-8'><title>Relatório Semanal IC - Laboratório Ampere UFSC</title></head>
+        <body>${html}</body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', fullWordHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `relatorio-ampere-ufsc-${targetWeek}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('Arquivo .doc baixado! Abra-o no Google Drive/Docs.');
+    }
+
+    /**
+     * Ação Secundária 2: Apenas copia o relatório formatado para a área de transferência
+     */
+    async function copyReportOnly() {
+      const targetWeek = reportModalWeekISO || appState.currentWeekISO;
+      const { html, plainText } = buildWeeklyReportContent(targetWeek);
+      const ok = await copyRichReportToClipboard(html, plainText);
+      if (ok) {
+        showToast('Relatório formatado copiado para a área de transferência!');
+      } else {
+        showToast('Não foi possível copiar automaticamente.', false, 'alert-circle');
+      }
+    }
+
+    // =========================================================================
+    // 9. INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
